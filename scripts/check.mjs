@@ -701,8 +701,14 @@ guard(() => {
 // notice if DSH changes the wrapper contract again.
 guard(() => {
   const wrapperHooks = ['data-slot-item', 'data-slot-children', 'data-slot-factory']
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const crossesSlot = /\[data-slot(?:=[^\]]+)?\][^{},]*[>+~]/
+  if (crossesSlot.test(withoutComments)) {
+    const sel = withoutComments.match(crossesSlot)?.[0] ?? ''
+    fail(`a theme selector crosses a slot outlet with a DOM combinator: ${sel.trim().slice(0, 160)}`)
+  }
   if (host === null) {
-    fail('cannot verify the slot wrapper contract: DSH app.asar is unavailable')
+    console.log('· host bundle not found; skipping slot-wrapper marker scan')
     return
   }
   const asString = host.toString('latin1')
@@ -710,12 +716,6 @@ guard(() => {
     if (!asString.includes(hook)) {
       fail(`DSH slot wrapper ${hook} disappeared; re-audit the direct-child selectors`)
     }
-  }
-  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  const crossesSlot = /\[data-slot(?:=[^\]]+)?\][^{},]*[>+~]/
-  if (crossesSlot.test(withoutComments)) {
-    const sel = withoutComments.match(crossesSlot)?.[0] ?? ''
-    fail(`a theme selector crosses a slot outlet with a DOM combinator: ${sel.trim().slice(0, 160)}`)
   }
 })
 

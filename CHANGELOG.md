@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.3.3
+
+修复 1.3.2 的回归检查在没有 macOS DSH 安装包的环境（如 GitHub Actions 的 `ubuntu-latest`）里误报失败的问题：宿主 bundle 不存在时，跳过需要读取 `app.asar` 的标记扫描，仍执行纯 CSS 的包装层契约检查。样式、令牌和功能同 1.3.2。
+
 ## 1.3.2
 
 跟随 DeepSeek Harness `0.3.0-rc.2` 更新：
