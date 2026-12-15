@@ -341,18 +341,19 @@ guard(() => {
   if (!/\[class\*='_field'\] :is\(input, textarea, select\):focus-visible/.test(css)) {
     fail('fields inside a card still draw their own focus ring')
   }
-})
 
-// --- import trigger matches the New session fill -------------------------
-// The DeepSeek-import trigger sits as the square twin of New session. It
-// always paints the elevated fill, while New session switches to the macOS
-// sidebar glass tokens; on darwin the two would read as different materials.
-guard(() => {
-  if (!/html\[data-platform='darwin'\] body \[class\*='_newSessionRow'\] button\[class\*='_wide'\] \{\s*background: var\(--dsw-specific-sidebar-glass-fill\) !important;/.test(css)) {
-    fail('the import trigger no longer matches the New session glass fill')
+  // Clicking into the composer must not add an outer halo. Its focus-within
+  // shadow has to stay identical to the resting card in both palettes.
+  const shadowOf = (block) => block?.match(/box-shadow:\s*([^;]+);/)?.[1].trim() ?? ''
+  const lightRest = css.match(/^\[data-composer-card\] \{([^}]*)\}/m)?.[1]
+  const focusRest = css.match(/^\[data-composer-card\]:focus-within \{([^}]*)\}/m)?.[1]
+  const darkRest = css.match(/^body\[data-ds-dark-theme\] \[data-composer-card\] \{([^}]*)\}/m)?.[1]
+  const darkFocus = css.match(/^body\[data-ds-dark-theme\] \[data-composer-card\]:focus-within \{([^}]*)\}/m)?.[1]
+  if (!shadowOf(lightRest) || shadowOf(focusRest) !== shadowOf(lightRest)) {
+    fail('the focused composer paints an extra light halo; it must keep the resting shadow')
   }
-  if (!/html\[data-platform='darwin'\] body \[class\*='_newSessionRow'\] button\[class\*='_wide'\]:hover,\s*\nhtml:not\(\[data-platform='darwin'\]\) body \[class\*='_newSessionRow'\] button\[class\*='_wide'\]:hover \{\s*background: transparent !important;/.test(css)) {
-    fail('the import trigger keeps a hover tint while New session has none')
+  if (!shadowOf(darkRest) || shadowOf(darkFocus) !== shadowOf(darkRest)) {
+    fail('the focused composer paints an extra dark halo; it must keep the resting shadow')
   }
 })
 
@@ -404,30 +405,30 @@ guard(() => {
     if (!/background-color:\s*transparent/.test(noTintBlock)) {
       fail('block-level list rows still paint a hover tint')
     }
-    for (const sel of ["_panelRow", "_newSession", "_cardContent"]) {
-      if (!noTintBlock.includes(sel)) fail(`the no-hover rule does not cover ${sel}`)
+    for (const sel of ["_panelRow", "_newSession", "_cardLink"]) {
+      if (!noTintBlock.includes(`[class*='${sel}']:hover`)) {
+        fail(`the no-hover rule does not cover ${sel} on :hover`)
+      }
     }
   }
 })
 guard(() => {
-  // The Plugins tab separately tints its inner content box while a card is open.
-  if (!/\[class\*='_card'\]\[data-open='true'\] > \[class\*='_cardContent'\]/.test(css)) {
-    fail('an expanded plugin card still tints its content box')
+  // DSH 0.3.0-rc.2's plugin manager paints its row wash on the li._cardLink
+  // itself (the old settings inventory and its nested content button were
+  // removed). Its open button hands the whole-row focus ring to ::after, so
+  // the theme must not add its own text-sized ring or clip that outline.
+  const cardFocus = css.match(
+    /\[class\*='_cardLink'\] \[class\*='_cardOpen'\]:focus-visible \{[^}]*\}/,
+  )?.[0] ?? ''
+  if (!cardFocus || !/box-shadow:\s*none\s*!important/.test(cardFocus)) {
+    fail('the plugin card open button draws a second focus shadow over the host ring')
   }
-
-  // The card shell must clip children so nothing can paint past its edge.
-  const cardShell = css.match(/\[class\*='_cards'\] > \[class\*='_card'\][^{]*\{[^}]*\}/)?.[0] ?? ''
-  if (!cardShell) {
-    fail('the plugin card shell (radius + clip) is not styled')
-  } else {
-    if (!/border-radius:\s*var\(--dsw-radius-xl\)/.test(cardShell)) {
-      fail('the plugin card shell does not restore radius-xl')
-    }
-    if (!/overflow:\s*hidden/.test(cardShell)) {
-      fail('the plugin card shell does not clip its children (tint spills past the edge)')
-    }
-    if (!/:not\(\[class\*='_cardContent'\]\)/.test(cardShell)) {
-      fail('the card shell selector does not exclude inner _card* boxes (substring match)')
+  if (/\[class\*='_cards'\]\s*>\s*\[class\*='_card'\][^{]*\{[^}]*overflow:\s*hidden/.test(css)) {
+    fail('the retired plugin inventory shell rule is back (it clips the current card focus ring)')
+  }
+  for (const retired of ['_cardContent', '_cardMainRow']) {
+    if (css.includes(retired)) {
+      fail(`retired DSH host hook ${retired} is still referenced by the theme`)
     }
   }
 
@@ -439,8 +440,53 @@ guard(() => {
 
   // Touch devices must not latch a tint either.
   const touchHoverReset = css.split('@media (hover: none)')[1]?.split('\n}')[0] ?? ''
-  if (!/_panelEntry'\]:hover/.test(touchHoverReset) || !/background-color:\s*transparent/.test(touchHoverReset)) {
+  const touchCardLink = touchHoverReset.match(
+    /\[class\*='_cardLink'\]:hover \{[^}]*\}/,
+  )?.[0] ?? ''
+  if (!/_panelEntry'\]:hover/.test(touchHoverReset)
+    || !/background-color:\s*transparent/.test(touchHoverReset)) {
     fail('touch devices latch a row tint (the (hover: none) reset is missing)')
+  }
+  if (!touchCardLink || !/background-color:\s*transparent/.test(touchCardLink)) {
+    fail('touch devices latch a _cardLink row tint')
+  }
+  if (/border-radius:/.test(touchCardLink)) {
+    fail('the touch _cardLink reset changes the card corner radius')
+  }
+})
+
+// --- message-action scoping ------------------------------------------------
+// A bare [class*='_actions'] selectors also hits the approval card's footer,
+// queue docks, deliverables and other action containers. The approval buttons
+// lost their intrinsic width to the 28px icon rule and wrapped each CJK glyph
+// onto its own line. MessageIconActions owns the unique data-clock marker.
+guard(() => {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  if (/\[class\*='_actions'\]/.test(code)) {
+    fail("a bare [class*='_actions'] selector is back (it shrinks approval-card buttons)")
+  }
+  const buttons = code.match(/\[data-conversation-content\] \[data-clock\] button \{[^}]*\}/)?.[0] ?? ''
+  if (!buttons || !/width:\s*28px/.test(buttons) || !/height:\s*28px/.test(buttons)) {
+    fail('message action buttons lost their 28px icon sizing under data-clock')
+  }
+  if (!/\[data-clock\] \[role='tooltip'\]/.test(code)) {
+    fail('message action tooltips are no longer scoped to the data-clock row')
+  }
+})
+
+// --- macOS new-session fill in fullscreen -----------------------------------
+// DSH 0.3.0-rc.2 drops its glass fill in fullscreen and falls back to the
+// white elevated fill (a slab on the warm rail). The theme restores its own
+// glass token only for the expanded macOS button; collapsed stays transparent.
+guard(() => {
+  const fill = css.match(
+    /html\[data-platform='darwin'\] body \[class\*='_root'\]:has\(> \[class\*='_newSessionRow'\]\)[^{]*button\[class\*='_newSession'\] \{[^}]*\}/,
+  )?.[0] ?? ''
+  if (!fill || !/background-color:\s*var\(--dsw-specific-sidebar-glass-fill\)\s*!important/.test(fill)) {
+    fail('the expanded macOS New session button lost its rail-coloured fill in fullscreen')
+  }
+  if (!/:not\(\[class\*='_collapsed'\]\)/.test(fill)) {
+    fail('the New session fill rule is not fenced off from the collapsed rail icon')
   }
 })
 
@@ -624,7 +670,9 @@ const hooks = [
   'data-conversation-content', 'data-composer-card', 'data-code-block-banner',
   'data-conversation-tabs', 'data-composer-stat', 'data-testid="todo-panel"',
   'data-chat-turn', 'data-step-process', 'data-turn-process', 'data-terminal',
-  'md-table-wide', '.md-code-block',
+  'md-table-wide', '.md-code-block', 'data-plugin-package',
+  'data-plugin-item', '_cardLink', 'data-slot-item',
+  'data-slot-children', 'data-slot-factory', 'data-clock', '_newSessionRow',
 ]
 const host = (() => {
   try { return readFileSync('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar') } catch { return null }
@@ -641,6 +689,33 @@ guard(() => {
     if (!asString.includes(needle) && !asString.includes(hook)) {
       fail(`host hook ${hook} is gone from the bundle (a rule anchored on it is dead weight)`)
     }
+  }
+})
+
+// --- slot-root wrappers -----------------------------------------------
+// DSH 0.2.3-alpha.2 started adding [data-slot-item], [data-slot-children] and
+// [data-slot-factory] roots. They are display:contents but still participate
+// in selector matching. A direct-child or sibling rule that starts at an
+// outlet now crosses a different DOM than it did before. Keep theme styles
+// descendant-based across slots (and local-component only for > / + / ~), and
+// notice if DSH changes the wrapper contract again.
+guard(() => {
+  const wrapperHooks = ['data-slot-item', 'data-slot-children', 'data-slot-factory']
+  if (host === null) {
+    fail('cannot verify the slot wrapper contract: DSH app.asar is unavailable')
+    return
+  }
+  const asString = host.toString('latin1')
+  for (const hook of wrapperHooks) {
+    if (!asString.includes(hook)) {
+      fail(`DSH slot wrapper ${hook} disappeared; re-audit the direct-child selectors`)
+    }
+  }
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const crossesSlot = /\[data-slot(?:=[^\]]+)?\][^{},]*[>+~]/
+  if (crossesSlot.test(withoutComments)) {
+    const sel = withoutComments.match(crossesSlot)?.[0] ?? ''
+    fail(`a theme selector crosses a slot outlet with a DOM combinator: ${sel.trim().slice(0, 160)}`)
   }
 })
 
@@ -696,6 +771,19 @@ guard(() => {
   for (const [name, found] of claims) {
     if (!found.includes(version)) {
       fail(`${name} names "${found || 'no version'}" but package.json ships ${version}`)
+    }
+  }
+
+  // The compatibility baseline is a deliberate claim: DSH's engines check
+  // includes prereleases, so the declared range and the docs must move
+  // together after the new runtime has been checked.
+  const baseline = '0.3.0-rc.2'
+  if (pkg.engines?.dsh !== `^${baseline}`) {
+    fail(`package.json engines.dsh is "${pkg.engines?.dsh ?? 'missing'}", expected "^${baseline}"`)
+  }
+  for (const [name, doc] of [['README.md', readme], ['docs/DETAIL.md', detail]]) {
+    if (!doc.includes(`DeepSeek Harness \`${baseline}\``)) {
+      fail(`${name} does not name the DSH ${baseline} compatibility baseline`)
     }
   }
 })
