@@ -295,10 +295,14 @@ guard(() => {
   const headerBlock = headerLayout.split('header[data-window-drag] {')[1]?.split('\n}')[0] ?? ''
   const clusterBlock =
     headerLayout.split("header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {")[1]?.split('\n}')[0] ?? ''
-  const tabsBlock = headerLayout.split("header[data-window-drag] [class*='_tabs'] {")[1]?.split('\n}')[0] ?? ''
+  const tabsSelector = "header[data-window-drag] [class*='_tabs']:has(> [data-conversation-tabs])"
+  const tabsBlock = headerLayout.split(`${tabsSelector} {`)[1]?.split('\n}')[0] ?? ''
   if (!headerBlock || !clusterBlock || !tabsBlock) {
     fail('the one-line header layout rules are missing')
     return
+  }
+  if (headerLayout.includes("header[data-window-drag] [class*='_tabs'] {")) {
+    fail('the view-tab layout targets generic _tabs classes and will also restyle the plugin manager segmented control')
   }
   if (!headerBlock.includes('grid-template-columns: auto minmax(0, 1fr) auto auto auto;')) {
     fail('the header is not a five-track row with the title cluster as the flexible track')

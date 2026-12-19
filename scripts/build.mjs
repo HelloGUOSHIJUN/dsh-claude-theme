@@ -1442,7 +1442,12 @@ header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {
    48px horizontal padding) and caps at 320px. Narrower than that the host
    keeps one tab and folds the rest into its existing ··· menu; the capsule
    never shrinks its text or wraps. */
-header[data-window-drag] [class*='_tabs'] {
+/* CSS-module names are generic: the plugin manager's SegmentedTabs root is
+   also named _tabs and sits inside a data-window-drag header. Scope the
+   header layout to the conversation strip's own child marker, otherwise it
+   forces the plugin tabs into a right-aligned flex row and strands their
+   absolutely positioned indicator over the first label. */
+header[data-window-drag] [class*='_tabs']:has(> [data-conversation-tabs]) {
   grid-column: 3;
   grid-row: 1;
   display: flex !important;
