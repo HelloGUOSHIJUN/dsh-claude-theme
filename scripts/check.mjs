@@ -811,7 +811,6 @@ const releaseNotes = (() => {
     return null
   }
 })()
-const handoff = readFileSync(new URL('../HANDOFF.md', import.meta.url), 'utf8')
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const lightBlocks = css.split('html body {').map((part) => part.split('\n}')[0])
 const lightBlock = lightBlocks.find((block) => block.includes('--dsw-alias-bg-base')) ?? ''
@@ -833,8 +832,8 @@ guard(() => {
 })
 
 // Every user-facing doc must name the version package.json ships. A doc that
-// quotes an older release is worse than no version at all: it was 1.0.0 in
-// HANDOFF.md long after npm had 1.2.0.
+// quotes an older release is worse than no version at all: one once said 1.0.0
+// long after npm had 1.2.0.
 guard(() => {
   const version = pkg.version
   const [major, minor] = version.split('.')
@@ -844,7 +843,6 @@ guard(() => {
       ? []
       : [['RELEASE_NOTES.md', releaseNotes.match(/dsh-theme-claude [0-9]+\.[0-9]+\.[0-9]+/)?.[0] ?? '']]),
     ['CHANGELOG.md', changelog.match(changelogTop)?.[0] ?? ''],
-    ['HANDOFF.md', handoff.match(/dsh-theme-claude@[0-9]+\.[0-9]+\.[0-9]+/)?.[0] ?? ''],
   ]
   for (const [name, found] of claims) {
     if (!found.includes(version)) {
@@ -883,7 +881,6 @@ const scannedDocs = [
   ['README.md', readme],
   ['docs/DETAIL.md', detail],
   ['CHANGELOG.md', changelog],
-  ['HANDOFF.md', handoff],
   ...(releaseNotes === null ? [] : [['RELEASE_NOTES.md', releaseNotes]]),
 ]
 
@@ -894,6 +891,31 @@ guard(() => {
         fail(`${name}: ${why} "${stale}" is still documented`)
       }
     }
+  }
+})
+
+// --- npm publish surface stays slim ---------------------------------------
+// Ship what the plugin loads and what readers need for the listing. Dev
+// scripts, generated source CSS, internal review notes and local previews
+// stay in git / GitHub but do not belong in the npm tarball.
+const shippedFiles = [
+  'index.js',
+  'client.js',
+  'cordis.patch.yml',
+  'locale/*.json',
+  'docs/DETAIL.md',
+  'icon.svg',
+  'LICENSE',
+  'NOTICE.md',
+  'README.md',
+]
+guard(() => {
+  const files = pkg.files ?? []
+  for (const file of shippedFiles) {
+    if (!files.includes(file)) fail(`package.json files is missing runtime/listing file "${file}"`)
+  }
+  for (const file of files) {
+    if (!shippedFiles.includes(file)) fail(`package.json files unexpectedly ships "${file}" in the npm tarball`)
   }
 })
 
