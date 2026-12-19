@@ -710,6 +710,15 @@ body[data-ds-dark-theme] [data-composer-card]:focus-within {
   display: none !important;
 }
 
+/* The blank-session hero repeats the brand above the composer: whale mark,
+   "探索未至之境" and the preview badge. Hide the whole headline node, not just
+   the text, so the composer closes the gap. The fish hitbox is the unique
+   child that identifies this hero; a bare _headline suffix also hits other
+   components. Composer, workspace picker and suggestions stay untouched. */
+[class*='_headline']:has([class*='_fishHitbox']) {
+  display: none !important;
+}
+
 /* The account chip sits centred at the foot of the rail. */
 [class*='_footArea'] {
   align-items: center !important;

@@ -750,7 +750,7 @@ const hooks = [
   'data-plugin-item', '_cardLink', 'data-slot-item',
   'data-slot-children', 'data-slot-factory', 'data-clock', '_newSessionRow',
   'data-window-drag', '_titleRow', '_titleCluster', '_headerUtilities',
-  '_headerCorner', '_headerBlank',
+  '_headerCorner', '_headerBlank', '_fishHitbox',
 ]
 const host = (() => {
   try { return readFileSync('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar') } catch { return null }
@@ -947,6 +947,17 @@ guard(() => {
 guard(() => {
   if (!/--dsw-menu-surface-fill:\s*color-mix\(in srgb, var\(--dsw-specific-menu\)[^;]*!important;/.test(css)) {
     fail('menu surface falls back to the host cool-grey fill (popups read native-blue)')
+  }
+})
+
+// --- new-session hero headline is hidden ---------------------------------
+// The rail wordmark is hidden on request; the blank-session hero used to bring
+// the brand back above the composer as whale + "探索未至之境" + preview pill.
+// Hide the whole hero headline (identified by its fish hitbox) so the composer
+// takes over the layout without leaving a phantom gap.
+guard(() => {
+  if (!/\[class\*='_headline'\]:has\(\[class\*='_fishHitbox'\]\)\s*\{[^}]*display:\s*none\s*!important;/.test(css)) {
+    fail('the new-session hero headline is visible again (whale + tagline + preview badge)')
   }
 })
 
