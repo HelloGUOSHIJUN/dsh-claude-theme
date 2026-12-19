@@ -1087,17 +1087,23 @@ ${TABLE_SECTION}
 }
 
 /* 6 · Overlay surfaces: CDS menu material — white, hairline, 10px corners. */
-[role='menu'],
+:is([data-menu-popup], [role='menu']:not([data-menu-popup] *)),
 [role='dialog'],
 [role='listbox'],
 [role='tooltip'] {
   border-radius: 12px;
 }
 
+/* A searchable menu (the workspace picker and friends) moves role='menu' off
+   the popup and onto the scroll box that wraps its rows. Paint the popup
+   through its own data-menu-popup hook and leave the inner role='menu' group
+   bare: otherwise the ring below draws a second rounded card around the
+   workspace list. Without a search the popup itself keeps role='menu', so that
+   still names the surface. */
 
 /* CDS dual-ring popover: a 1px outer ring in light, a chamfer highlight inset
    in dark, plus the two-layer diffusion. */
-[role='menu'] {
+:is([data-menu-popup], [role='menu']:not([data-menu-popup] *)) {
   border: 0;
   box-shadow:
     0 0 0 1px var(--dsw-alias-border-l2),
@@ -1105,7 +1111,7 @@ ${TABLE_SECTION}
     0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
-body[data-ds-dark-theme] [role='menu'] {
+body[data-ds-dark-theme] :is([data-menu-popup], [role='menu']:not([data-menu-popup] *)) {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.1),
     0 8px 28px rgba(0, 0, 0, 0.65),

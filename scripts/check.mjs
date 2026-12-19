@@ -312,6 +312,29 @@ guard(() => {
   }
 })
 
+// --- searchable menus paint one surface, not a card inside a card ---------
+// With a search field the host moves role='menu' from the popup onto the
+// scroll group that holds the rows (Menu.tsx), so styling every [role='menu']
+// draws the popover ring inside the popup: the workspace picker grew a second
+// rounded card around its list. The popup itself carries data-menu-popup.
+guard(() => {
+  if (/^[ \t]*\[role='menu'\][ \t]*(?:,|\{)/m.test(css)) {
+    fail('a bare [role=menu] selector paints the scroll group inside searchable menus as another popup')
+  }
+  const menuSurface = css.match(
+    /([^{}]+)\{\s*border: 0;\s*box-shadow:[^}]*0 0 0 1px var\(--dsw-alias-border-l2\)[^}]*\}/,
+  )?.[1] ?? ''
+  if (!menuSurface.includes('[data-menu-popup]')) {
+    fail('searchable menu popups ([data-menu-popup]) never receive the menu ring')
+  }
+  if (!menuSurface.includes(":not([data-menu-popup] *)")) {
+    fail('the inner role=menu scroll group is not excluded from the menu ring')
+  }
+  if (!/body\[data-ds-dark-theme\] :is\(\[data-menu-popup\][^{]*\{[^}]*inset 0 0 0 1px/.test(css)) {
+    fail('searchable menu popups lose their dark-scheme ring')
+  }
+})
+
 // --- model chip matches the permission chip ------------------------------
 // The two triggers are siblings in the composer tool row; the host ships
 // 400 for the model label and 500 for the permission label. They must read
