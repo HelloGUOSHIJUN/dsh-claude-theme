@@ -1287,11 +1287,96 @@ header[data-window-drag] :not(pre, code, kbd, samp):not(:is(pre, code, kbd, samp
   stroke: currentColor;
 }
 
-/* 1 · Segmented control: CDS capsule track (999px) with a 1px inset and a
-   raised thumb for the selected view. Layout of the header is left native. */
+/* 1 · One-line header. The host paints the title row and the view strip as two
+   grid rows, wrapping both in an unnamed div inside the header. Make that
+   wrapper and the title row transparent to layout: the leading control, title
+   cluster, tabs, utilities and corner then become five items of the header grid,
+   all pinned to row 1.
+
+   The title row is display:contents, so the host's title-row container query
+   no longer has a box. The title cluster takes over as the inline-size
+   container: the preset label and header actions still shed their text at the
+   host's breakpoints instead of squeezing the controls. The cluster also takes
+   over the row's left gutter so the title stays clear of the macOS shell's
+   floating sidebar controls. */
+header[data-window-drag] {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  min-height: 0 !important;
+  padding-block: 10px !important;
+  container-type: inline-size;
+}
+
+/* The real header nests titleRow and tabs one level below the header. Let both
+   through so the grid above can place them directly. */
+header[data-window-drag] > div:not([class*='_']) {
+  display: contents !important;
+}
+
+/* A blank Session keeps its host 40px title-only header so the Hero stays
+   centred at the same offset. */
+header[data-window-drag][class*='_headerBlank'] {
+  min-height: 40px !important;
+  padding-bottom: 0 !important;
+}
+
+header[data-window-drag] [class*='_titleRow'] {
+  display: contents !important;
+}
+
+header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0 !important;
+  /* The macOS shell floats its sidebar/new-chat buttons over the header and
+     reserves a gutter on the title row via this variable. display:contents
+     removes that box, so carry the same gutter on the title cluster. */
+  padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - 20px)) !important;
+  container-type: inline-size;
+}
+
+/* The view strip sits between the title cluster and the utilities. Its width
+   is what the host's ResizeObserver measures to decide how many tabs fit:
+   max(1, floor((width - 48) / 120)). Sizing it from the header container makes
+   the observed width independent of how many tabs are currently shown, so a
+   tab folded at one width comes back when the header grows again.
+
+   38.4cqw reaches the host's 288px two-tab threshold at a header just under
+   800px wide (cqw resolves against the header's content box, i.e. minus its
+   48px horizontal padding) and caps at 320px. Narrower than that the host
+   keeps one tab and folds the rest into its existing ··· menu; the capsule
+   never shrinks its text or wraps. */
+header[data-window-drag] [class*='_tabs'] {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex !important;
+  flex: none !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 4px !important;
+  width: clamp(124px, 38.4cqw, 320px) !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+header[data-window-drag] [class*='_titleRow'] > [class*='_headerUtilities'] {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+header[data-window-drag] [class*='_titleRow'] > [class*='_headerCorner'] {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+/* CDS capsule track (999px) with a 1px inset and a raised thumb for the
+   selected view. */
 [data-conversation-tabs] {
   display: inline-flex !important;
   align-items: center !important;
+  flex: none !important;
   gap: 2px !important;
   min-height: 0 !important;
   padding: 1px !important;
@@ -1299,16 +1384,8 @@ header[data-window-drag] :not(pre, code, kbd, samp):not(:is(pre, code, kbd, samp
   background: rgba(0, 0, 0, 0.06) !important;
 }
 
-/* The host centers the tab row on a 25px line and pulls the "more views"
-   button up by 3px. The capsule is 26px (24px thumbs plus the 1px inset), so
-   center both against the capsule and give the row 10px below it, matching the
-   10px the host puts above it. */
-div:has(> [data-conversation-tabs]) {
-  align-items: center !important;
-  padding-bottom: 10px !important;
-  container-type: inline-size;
-}
-
+/* The host pulls the "more views" button up by 3px for its old tab strip; the
+   capsule is the height reference in the title row. */
 [class*='_viewsMore'] {
   margin-top: 0 !important;
 }
@@ -1348,30 +1425,6 @@ body[data-ds-dark-theme] [data-conversation-tabs] > [role='tab'][aria-selected='
     0 1px 2px rgba(0, 0, 0, 0.3),
     0 2px 6px -1px rgba(0, 0, 0, 0.25) !important;
 }
-
-/* CDS collapses the tabs by container width, not viewport width. Claude's
-   pills have an icon to fall back to; DSH's View tabs are label-only (a
-   .tabLabel span, no svg), so hiding the text would leave blank pills. The
-   theme therefore tightens the same breakpoints instead of hiding: the two
-   thresholds still switch, the labels stay readable. */
-@container (width <= 254px) {
-  [data-conversation-tabs] {
-    gap: 1px !important;
-  }
-
-  [data-conversation-tabs] > [role='tab'] {
-    padding: 3px 10px !important;
-  }
-}
-
-@container (width <= 180px) {
-  [data-conversation-tabs] > [role='tab'] {
-    padding: 3px 7px !important;
-    font-size: 11px !important;
-  }
-}
-
-
 
 @media (prefers-reduced-motion: no-preference) {
   [data-conversation-tabs] > [role='tab'] {

@@ -279,16 +279,69 @@ guard(() => {
   }
 })
 
-// --- segmented control collapses by container width ----------------------
-// CDS switches at 254px (three items) and 180px (two items). DSH tabs have no
-// icon to fall back to, so the theme tightens padding instead of hiding text,
-// but the container-driven switch must still exist.
+// --- one-line header: title row and view capsule share row 1 -------------
+// The host places the title row and the view strip on two grid rows inside an
+// unnamed wrapper div. The theme makes that wrapper and the title row
+// display:contents and pins every item to row 1. The view strip must stay a
+// constant-width grid track: the host sizes it with a ResizeObserver before
+// deciding how many tabs to render, so a width derived from the tab count would
+// latch tabs away when the window narrows and grows again. The title cluster
+// replaces the now-boxless title row as the host's inline-size container for
+// preset/permission labels, and carries the row's leading gutter for the
+// macOS shell's floating sidebar controls.
 guard(() => {
-  if (!css.includes('container-type: inline-size;')) {
-    fail('the tab row is not a size container')
+  const headerLayout =
+    css.split('/* 1 · One-line header.')[1]?.split('/* CDS capsule track')[0] ?? ''
+  const headerBlock = headerLayout.split('header[data-window-drag] {')[1]?.split('\n}')[0] ?? ''
+  const clusterBlock =
+    headerLayout.split("header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {")[1]?.split('\n}')[0] ?? ''
+  const tabsBlock = headerLayout.split("header[data-window-drag] [class*='_tabs'] {")[1]?.split('\n}')[0] ?? ''
+  if (!headerBlock || !clusterBlock || !tabsBlock) {
+    fail('the one-line header layout rules are missing')
+    return
   }
-  for (const width of ['@container (width <= 254px)', '@container (width <= 180px)']) {
-    if (!css.includes(width)) fail(`missing ${width}`)
+  if (!headerBlock.includes('grid-template-columns: auto minmax(0, 1fr) auto auto auto;')) {
+    fail('the header is not a five-track row with the title cluster as the flexible track')
+  }
+  if (!headerLayout.includes("header[data-window-drag] > div:not([class*='_']) {\n  display: contents !important;\n}")) {
+    fail('the unnamed wrapper around the title row and tabs no longer joins the header grid')
+  }
+  if (!headerLayout.includes("header[data-window-drag] [class*='_titleRow'] {\n  display: contents !important;\n}")) {
+    fail('the title row no longer joins the header grid as display:contents')
+  }
+  if (!clusterBlock.includes('grid-column: 2;') || !clusterBlock.includes('grid-row: 1;')) {
+    fail('the title cluster is not pinned to the shared header row')
+  }
+  if (!clusterBlock.includes('container-type: inline-size;')) {
+    fail('the title cluster no longer carries the host label container queries')
+  }
+  if (!clusterBlock.includes('padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - 20px)) !important;')) {
+    fail('the title cluster dropped the leading gutter that keeps the title clear of the floating sidebar controls')
+  }
+  if (!tabsBlock.includes('grid-column: 3;') || !tabsBlock.includes('grid-row: 1;')) {
+    fail('the view tabs are not pinned to the shared header row')
+  }
+  if (!tabsBlock.includes('flex: none !important;') || !tabsBlock.includes('flex-wrap: nowrap !important;')) {
+    fail('the view tabs can still shrink beside the title or wrap onto another row')
+  }
+  if (!tabsBlock.includes('width: clamp(124px, 38.4cqw, 320px) !important;')) {
+    fail('the view-tab width is no longer independent of the visible tab count')
+  }
+  for (const [name, column] of [['headerUtilities', 4], ['headerCorner', 5]]) {
+    const block =
+      headerLayout.split(`header[data-window-drag] [class*='_titleRow'] > [class*='_${name}'] {`)[1]?.split('\n}')[0] ?? ''
+    if (!block.includes(`grid-column: ${column};`) || !block.includes('grid-row: 1;')) {
+      fail(`the ${name} is not pinned to header row 1, column ${column}`)
+    }
+  }
+  if (headerLayout.includes("header[data-window-drag] > [class*='_titleRow']")) {
+    fail('a title-row rule targets the header directly again and would miss the unnamed wrapper')
+  }
+  if (!css.includes("  flex: none !important;\n  gap: 2px !important;")) {
+    fail('the capsule track can shrink inside the fixed-width tab strip')
+  }
+  if (css.includes('@container (width <= 254px)') || css.includes('@container (width <= 180px)')) {
+    fail('the old label-shrinking container queries are back beside the one-line header')
   }
 })
 
@@ -696,6 +749,8 @@ const hooks = [
   'md-table-wide', '.md-code-block', 'data-plugin-package',
   'data-plugin-item', '_cardLink', 'data-slot-item',
   'data-slot-children', 'data-slot-factory', 'data-clock', '_newSessionRow',
+  'data-window-drag', '_titleRow', '_titleCluster', '_headerUtilities',
+  '_headerCorner', '_headerBlank',
 ]
 const host = (() => {
   try { return readFileSync('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar') } catch { return null }
