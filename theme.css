@@ -548,9 +548,26 @@ body[data-ds-dark-theme] [data-composer-card]:focus-within {
   color: var(--dsw-alias-label-primary) !important;
 }
 
-/* The wordmark row is removed on request; the rail opens with New chat. */
-[class*='_logoRow'] {
+/* Hide the wordmark, not the row that carries it. On macOS the row is just the
+   brand (the toggle lives in the separate topStrip), so it can go entirely.
+   On Windows the sidebar toggle is mounted inside this row; hiding the row
+   hides the only control for reopening the sidebar. Keep the row in place and
+   hide only its brand child there. */
+[class*='_logoRow'] > [class*='_brand'] {
   display: none !important;
+}
+html[data-platform='darwin'] [class*='_logoRow'] {
+  display: none !important;
+}
+
+/* On Windows the toggle is position:fixed in the titlebar but still a child
+   of the row. Collapse the row's brand-height reservation without hiding or
+   clipping it: New chat then starts where it did when the whole row was
+   hidden, while the fixed toggle remains visible and clickable. */
+html[data-windows-titlebar] [class*='_logoRow'] {
+  height: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
 }
 
 /* The blank-session hero repeats the brand above the composer: whale mark,

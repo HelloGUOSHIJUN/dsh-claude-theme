@@ -976,6 +976,42 @@ guard(() => {
   }
 })
 
+// --- wordmark hidden without hiding the Windows sidebar toggle -----------
+// DSH puts the macOS toggle in topStrip, but on Windows (and the other
+// non-macOS hosts) the only [data-sidebar-toggle] is a child of _logoRow. On
+// Windows the host fixes that button to the titlebar while the row reserves
+// the brand's 40px height. A blanket `_logoRow { display:none }` therefore
+// removed the only way to reopen the sidebar. Hide only the brand, and keep
+// the Windows row in the cascade as a zero-height, non-clipping box so the
+// fixed toggle stays both painted and hit-testable.
+guard(() => {
+  const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const rule = (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return noComments.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+  }
+  if (/display:\s*none/.test(rule("[class*='_logoRow']"))) {
+    fail('a blanket _logoRow rule hides the Windows sidebar toggle again')
+  }
+  const brandRule = rule("[class*='_logoRow'] > [class*='_brand']")
+  const darwinRule = rule("html[data-platform='darwin'] [class*='_logoRow']")
+  const windowsRule = rule("html[data-windows-titlebar] [class*='_logoRow']")
+  if (!/display:\s*none\s*!important/.test(brandRule)) {
+    fail('the sidebar wordmark itself is not hidden')
+  }
+  if (!/display:\s*none\s*!important/.test(darwinRule)) {
+    fail('the empty macOS wordmark row is no longer removed')
+  }
+  if (!brandRule || /display:\s*none/.test(windowsRule)) {
+    fail('the Windows logo-row wrapper hides its fixed sidebar toggle')
+  }
+  for (const decl of ['height: 0 !important', 'padding: 0 !important', 'overflow: visible !important']) {
+    if (!windowsRule.includes(decl)) {
+      fail(`the Windows logo row lacks "${decl}" (blank header gap or a clipped toggle)`)
+    }
+  }
+})
+
 // --- new-session hero headline is hidden ---------------------------------
 // The rail wordmark is hidden on request; the blank-session hero used to bring
 // the brand back above the composer as whale + "探索未至之境" + preview pill.
