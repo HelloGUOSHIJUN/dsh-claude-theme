@@ -1,5 +1,13 @@
 # 更新日志
 
+## 1.4.0
+
+适配 DeepSeek Harness `0.4.0-alpha.1`：
+
+1. 兼容基线升到 `0.4.0-alpha.1`，`engines.dsh` 从 `^0.3.0-rc.2` 收紧为 `^0.4.0-alpha.1`。宿主升级后主题的设计令牌仍完整存在，269 个令牌覆盖不变。
+2. 收窄对话标题栏的布局规则。新版插件管理页也用 `<header data-window-drag>` 作为页头，原先未加限定的规则会把它当作对话标题栏，覆盖其高度、内边距并改成 inline-size 容器。现在规则只匹配带 `data-conversation-header-leading` 的对话标题栏，插件页与账号浮层的页头保持宿主几何。
+3. 迁移插件管理页的组件规则到新版双栏导航的 `_entryRow` / `_entry` 结构：保留当前项的陶土选中底色，非当前项不再铺悬停底色，触屏不锁住底色；删除已退役的 `_cardLink`、`_cardOpen` 等旧卡片规则。README、详情页与回归守卫同步更新。
+
 ## 1.3.9
 
 修复 Windows 版 DSH `0.3.0-rc.4` 下侧栏开关消失的问题。主题原先对 `_logoRow` 整行使用 `display:none`；macOS 桌面端的开关在独立 `topStrip` 里，但 Windows 的唯一开关就在字标行内，并由宿主固定在标题栏中。现在只隐藏品牌字标：macOS 桌面端仍移除整行，Windows 将行壳设为 `height:0`、`padding:0`、`overflow:visible`，保留固定开关的可见性、命中区域与点击，同时让“新会话”保持原来的位置；与 Windows 同为非 macOS 的纯网页宿主也恢复了开关。回归检查新增作用域守卫，当前 44 组全部通过。

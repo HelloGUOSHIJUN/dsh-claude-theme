@@ -279,7 +279,7 @@ guard(() => {
   }
 })
 
-// --- one-line header: title row and view capsule share row 1 -------------
+// --- one-line conversation header: title row and view capsule share row 1 --
 // The host places the title row and the view strip on two grid rows inside an
 // unnamed wrapper div. The theme makes that wrapper and the title row
 // display:contents and pins every item to row 1. The view strip must stay a
@@ -289,28 +289,41 @@ guard(() => {
 // replaces the now-boxless title row as the host's inline-size container for
 // preset/permission labels, and carries the row's leading gutter for the
 // macOS shell's floating sidebar controls.
+//
+// DSH 0.4.0-alpha.1 adds another <header data-window-drag> to the redesigned
+// Plugins page. The layout rules must only target the conversation header,
+// identified by its own leading-slot marker; otherwise that page loses its
+// 52px header geometry and becomes an unintended inline-size container.
 guard(() => {
   const headerLayout =
     css.split('/* 1 · One-line header.')[1]?.split('/* CDS capsule track')[0] ?? ''
-  const headerBlock = headerLayout.split('header[data-window-drag] {')[1]?.split('\n}')[0] ?? ''
+  const conversationHeader =
+    "header[data-window-drag]:has(> [data-conversation-header-leading])"
+  const headerBlock = headerLayout.split(`${conversationHeader} {`)[1]?.split('\n}')[0] ?? ''
   const clusterBlock =
-    headerLayout.split("header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {")[1]?.split('\n}')[0] ?? ''
-  const tabsSelector = "header[data-window-drag] [class*='_tabs']:has(> [data-conversation-tabs])"
+    headerLayout.split(`${conversationHeader} [class*='_titleRow'] > [class*='_titleCluster'] {`)[1]?.split('\n}')[0] ?? ''
+  const tabsSelector = `${conversationHeader} [class*='_tabs']:has(> [data-conversation-tabs])`
   const tabsBlock = headerLayout.split(`${tabsSelector} {`)[1]?.split('\n}')[0] ?? ''
   if (!headerBlock || !clusterBlock || !tabsBlock) {
     fail('the one-line header layout rules are missing')
     return
   }
-  if (headerLayout.includes("header[data-window-drag] [class*='_tabs'] {")) {
+  if (headerLayout.includes(`${conversationHeader} [class*='_tabs'] {`)) {
     fail('the view-tab layout targets generic _tabs classes and will also restyle the plugin manager segmented control')
+  }
+  const unscopedHeaderRules = headerLayout
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .match(/^header\[data-window-drag\](?!:has\(> \[data-conversation-header-leading\]\))[^{]*\{/gm) ?? []
+  for (const rule of unscopedHeaderRules) {
+    fail(`a header layout rule still reaches the Plugins page: ${rule.trim().slice(0, 140)}`)
   }
   if (!headerBlock.includes('grid-template-columns: auto minmax(0, 1fr) auto auto auto;')) {
     fail('the header is not a five-track row with the title cluster as the flexible track')
   }
-  if (!headerLayout.includes("header[data-window-drag] > div:not([class*='_']) {\n  display: contents !important;\n}")) {
+  if (!headerLayout.includes(`${conversationHeader} > div:not([class*='_']) {\n  display: contents !important;\n}`)) {
     fail('the unnamed wrapper around the title row and tabs no longer joins the header grid')
   }
-  if (!headerLayout.includes("header[data-window-drag] [class*='_titleRow'] {\n  display: contents !important;\n}")) {
+  if (!headerLayout.includes(`${conversationHeader} [class*='_titleRow'] {\n  display: contents !important;\n}`)) {
     fail('the title row no longer joins the header grid as display:contents')
   }
   if (!clusterBlock.includes('grid-column: 2;') || !clusterBlock.includes('grid-row: 1;')) {
@@ -333,12 +346,12 @@ guard(() => {
   }
   for (const [name, column] of [['headerUtilities', 4], ['headerCorner', 5]]) {
     const block =
-      headerLayout.split(`header[data-window-drag] [class*='_titleRow'] > [class*='_${name}'] {`)[1]?.split('\n}')[0] ?? ''
+      headerLayout.split(`${conversationHeader} [class*='_titleRow'] > [class*='_${name}'] {`)[1]?.split('\n}')[0] ?? ''
     if (!block.includes(`grid-column: ${column};`) || !block.includes('grid-row: 1;')) {
       fail(`the ${name} is not pinned to header row 1, column ${column}`)
     }
   }
-  if (headerLayout.includes("header[data-window-drag] > [class*='_titleRow']")) {
+  if (headerLayout.includes(`${conversationHeader} > [class*='_titleRow']`)) {
     fail('a title-row rule targets the header directly again and would miss the unnamed wrapper')
   }
   if (!css.includes("  flex: none !important;\n  gap: 2px !important;")) {
@@ -485,53 +498,54 @@ guard(() => {
     if (!/background-color:\s*transparent/.test(noTintBlock)) {
       fail('block-level list rows still paint a hover tint')
     }
-    for (const sel of ["_panelRow", "_newSession", "_cardLink"]) {
-      if (!noTintBlock.includes(`[class*='${sel}']:hover`)) {
-        fail(`the no-hover rule does not cover ${sel} on :hover`)
-      }
+    for (const sel of ['_panelRow', '_newSession']) {
+      if (!noTintBlock.includes(`[class*='${sel}']:hover`)) fail(`the no-hover rule does not cover ${sel} on :hover`)
+    }
+    if (!noTintBlock.includes("[class*='_entryRow']:hover > [class*='_entry']:not([aria-current='page'])")) {
+      fail('the new Plugins navigation rows still paint a hover tint')
     }
   }
 })
 guard(() => {
-  // DSH 0.3.0-rc.2's plugin manager paints its row wash on the li._cardLink
-  // itself (the old settings inventory and its nested content button were
-  // removed). Its open button hands the whole-row focus ring to ::after, so
-  // the theme must not add its own text-sized ring or clip that outline.
-  const cardFocus = css.match(
-    /\[class\*='_cardLink'\] \[class\*='_cardOpen'\]:focus-visible \{[^}]*\}/,
-  )?.[0] ?? ''
-  if (!cardFocus || !/box-shadow:\s*none\s*!important/.test(cardFocus)) {
-    fail('the plugin card open button draws a second focus shadow over the host ring')
-  }
+  // DSH 0.4.0-alpha.1 replaced the Plugins card inventory with the two-column
+  // My Plugins workspace: the old _cardLink/_cardOpen hooks no longer render,
+  // and the navigation row is an [_entryRow] wrapping its [_entry] button.
+  // Keep no references to the retired card DOM (rules would silently rot).
   if (/\[class\*='_cards'\]\s*>\s*\[class\*='_card'\][^{]*\{[^}]*overflow:\s*hidden/.test(css)) {
     fail('the retired plugin inventory shell rule is back (it clips the current card focus ring)')
   }
-  for (const retired of ['_cardContent', '_cardMainRow']) {
+  for (const retired of ['_cardLink', '_cardOpen', '_cardContent', '_cardMainRow']) {
     if (css.includes(retired)) {
-      fail(`retired DSH host hook ${retired} is still referenced by the theme`)
+      fail(`retired DSH 0.3 Plugins hook ${retired} is still referenced by the theme`)
     }
   }
 
-  // Selection is a state and must survive: the active row keeps its clay tint.
-  const activeRow = css.match(/\[class\*='_panelEntryActive'\] \{[^}]*\}/)?.[0] ?? ''
+  // Selection is a state and must survive in both the global sidebar and the
+  // redesigned Plugins navigation: the active row keeps its clay tint.
+  const activeRow = css.match(
+    /\[class\*='_panelEntryActive'\],\s*\[class\*='_entryRow'\] > \[class\*='_entry'\]\[aria-current='page'\] \{[^}]*\}/,
+  )?.[0] ?? ''
   if (!activeRow || !/rgba\(198, 97, 63/.test(activeRow)) {
-    fail('the active row lost its clay selection tint')
+    fail('the active sidebar / Plugins row lost its clay selection tint')
+  }
+  if (!/body\[data-ds-dark-theme\] \[class\*='_panelEntryActive'\],\s*body\[data-ds-dark-theme\] \[class\*='_entryRow'\] > \[class\*='_entry'\]\[aria-current='page'\] \{[^}]*rgba\(217, 119, 87/.test(css)) {
+    fail('the active Plugins row lost its dark-scheme clay selection tint')
   }
 
   // Touch devices must not latch a tint either.
   const touchHoverReset = css.split('@media (hover: none)')[1]?.split('\n}')[0] ?? ''
-  const touchCardLink = touchHoverReset.match(
-    /\[class\*='_cardLink'\]:hover \{[^}]*\}/,
+  const touchEntryRow = touchHoverReset.match(
+    /\[class\*='_entryRow'\]:hover > \[class\*='_entry'\]:not\(\[aria-current='page'\]\) \{[^}]*\}/,
   )?.[0] ?? ''
   if (!/_panelEntry'\]:hover/.test(touchHoverReset)
     || !/background-color:\s*transparent/.test(touchHoverReset)) {
     fail('touch devices latch a row tint (the (hover: none) reset is missing)')
   }
-  if (!touchCardLink || !/background-color:\s*transparent/.test(touchCardLink)) {
-    fail('touch devices latch a _cardLink row tint')
+  if (!touchEntryRow || !/background-color:\s*transparent/.test(touchEntryRow)) {
+    fail('touch devices latch a Plugins _entryRow tint')
   }
-  if (/border-radius:/.test(touchCardLink)) {
-    fail('the touch _cardLink reset changes the card corner radius')
+  if (/border-radius:/.test(touchEntryRow)) {
+    fail('the touch Plugins row reset changes the row corner radius')
   }
 })
 
@@ -555,7 +569,7 @@ guard(() => {
 })
 
 // --- macOS new-session fill in fullscreen -----------------------------------
-// DSH 0.3.0-rc.2 drops its glass fill in fullscreen and falls back to the
+// DSH leaves its glass fill out of fullscreen and falls back to the
 // white elevated fill (a slab on the warm rail). The theme restores its own
 // glass token only for the expanded macOS button; collapsed stays transparent.
 guard(() => {
@@ -751,9 +765,9 @@ const hooks = [
   'data-conversation-tabs', 'data-composer-stat', 'data-testid="todo-panel"',
   'data-chat-turn', 'data-step-process', 'data-turn-process', 'data-terminal',
   'md-table-wide', '.md-code-block', 'data-plugin-package',
-  'data-plugin-item', '_cardLink', 'data-slot-item',
+  'data-plugin-item', 'data-plugin-header-part', '_entryRow', 'data-slot-item',
   'data-slot-children', 'data-slot-factory', 'data-clock', '_newSessionRow',
-  'data-window-drag', '_titleRow', '_titleCluster', '_headerUtilities',
+  'data-window-drag', 'data-conversation-header-leading', '_titleRow', '_titleCluster', '_headerUtilities',
   '_headerCorner', '_headerBlank', '_fishHitbox',
 ]
 const host = (() => {
@@ -857,7 +871,7 @@ guard(() => {
   // The compatibility baseline is a deliberate claim: DSH's engines check
   // includes prereleases, so the declared range and the docs must move
   // together after the new runtime has been checked.
-  const baseline = '0.3.0-rc.2'
+  const baseline = '0.4.0-alpha.1'
   if (pkg.engines?.dsh !== `^${baseline}`) {
     fail(`package.json engines.dsh is "${pkg.engines?.dsh ?? 'missing'}", expected "^${baseline}"`)
   }

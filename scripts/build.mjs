@@ -741,7 +741,7 @@ html[data-windows-titlebar] [class*='_logoRow'] {
   align-items: center !important;
 }
 
-/* DSH 0.3.0-rc.2 limits its macOS glass fill to non-fullscreen windows, so
+/* DSH 0.4.0-alpha.1 limits its macOS glass fill to non-fullscreen windows, so
    fullscreen falls back to the white elevated fill and leaves a white slab on
    the warm rail. Restore the rail-coloured glass fill for the expanded button
    in both states; the collapsed rail keeps the host's transparent icon. */
@@ -758,12 +758,14 @@ body [class*='_root']:has([class*='_newSession']) ~ * :is([class*='_regionArea']
   stroke: currentColor;
 }
 
-/* The selected session row takes the same clay tint as the other selections. */
-[class*='_panelEntryActive'] {
+/* Selected navigation rows take the same clay tint as the other selections. */
+[class*='_panelEntryActive'],
+[class*='_entryRow'] > [class*='_entry'][aria-current='page'] {
   background-color: rgba(198, 97, 63, 0.1) !important;
 }
 
-body[data-ds-dark-theme] [class*='_panelEntryActive'] {
+body[data-ds-dark-theme] [class*='_panelEntryActive'],
+body[data-ds-dark-theme] [class*='_entryRow'] > [class*='_entry'][aria-current='page'] {
   background-color: rgba(217, 119, 87, 0.14) !important;
 }
 
@@ -774,35 +776,25 @@ body[data-ds-dark-theme] [class*='_panelEntryActive'] {
    row is not the control — the switch, button or link inside it is — so the
    hover affordance belongs on those, and they keep it through their own styles.
 
-   The Plugins page paints its row tint on the [_cardLink] list item itself
-   (DSH 0.3.0-rc.2); the old inner content button no longer exists. */
+   DSH 0.4.0-alpha.1's My Plugins navigation paints its hover tint on the
+   child button of [_entryRow]. Keep the host's current-row selection, but do
+   not let a non-current row paint a background under the pointer. */
 [class*='_panelEntry']:hover:not([class*='_panelEntryActive']),
 [class*='_panelRow']:hover,
 [class*='_newSession']:hover,
-[class*='_cardLink']:hover {
+[class*='_entryRow']:hover > [class*='_entry']:not([aria-current='page']) {
   background-color: transparent !important;
 }
 
-/* Safety net for the same surfaces: the plugins tab re-injects its own
-   stylesheet into <head> AFTER this theme mounts, so a same-specificity rule can
-   lose the ordering race. Adding the element type raises specificity, which
-   makes the suppression independent of injection order. */
-li[class*='_cardLink']:hover,
+/* Safety net for the same surfaces: module CSS can be injected into <head>
+   AFTER this theme mounts, so a same-specificity rule can lose the ordering
+   race. Adding the element type raises specificity, which makes the
+   suppression independent of injection order. */
 a[class*='_panelEntry']:hover:not([class*='_panelEntryActive']),
 div[class*='_panelRow']:hover,
 button[class*='_newSession']:hover {
   background-color: transparent !important;
   background-image: none !important;
-}
-
-/* The Plugins row opens from a stretched [_cardOpen] button whose ::after draws
-   the host's whole-row focus ring. Let that ring be the only one: the generic
-   focus rule would otherwise draw a second, title-sized shadow around the text.
-   The card row is not clipped (the old inventory page clipped its own .card),
-   so this outline survives outside the row. */
-[class*='_cardLink'] [class*='_cardOpen']:focus-visible {
-  box-shadow: none !important;
-  outline: none !important;
 }
 
 /* Rail iconography takes the clay accent as well. */
@@ -1400,7 +1392,12 @@ header[data-window-drag] :not(pre, code, kbd, samp):not(:is(pre, code, kbd, samp
   stroke: currentColor;
 }
 
-/* 1 · One-line header. The host paints the title row and the view strip as two
+/* 1 · One-line header. The conversation header is the only header carrying
+   [data-conversation-header-leading]. DSH 0.4.0-alpha.1's Plugins page and
+   account overlay also put data-window-drag on a <header>; an unscoped header
+   rule would shrink those from 52px to 0 min-height, replace their padding and
+   turn their header into an inline-size container. Keep this layout local to
+   the conversation header. The host paints the title row and the view strip as two
    grid rows, wrapping both in an unnamed div inside the header. Make that
    wrapper and the title row transparent to layout: the leading control, title
    cluster, tabs, utilities and corner then become five items of the header grid,
@@ -1412,7 +1409,7 @@ header[data-window-drag] :not(pre, code, kbd, samp):not(:is(pre, code, kbd, samp
    host's breakpoints instead of squeezing the controls. The cluster also takes
    over the row's left gutter so the title stays clear of the macOS shell's
    floating sidebar controls. */
-header[data-window-drag] {
+header[data-window-drag]:has(> [data-conversation-header-leading]) {
   grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   min-height: 0 !important;
@@ -1422,22 +1419,22 @@ header[data-window-drag] {
 
 /* The real header nests titleRow and tabs one level below the header. Let both
    through so the grid above can place them directly. */
-header[data-window-drag] > div:not([class*='_']) {
+header[data-window-drag]:has(> [data-conversation-header-leading]) > div:not([class*='_']) {
   display: contents !important;
 }
 
 /* A blank Session keeps its host 40px title-only header so the Hero stays
    centred at the same offset. */
-header[data-window-drag][class*='_headerBlank'] {
+header[data-window-drag]:has(> [data-conversation-header-leading])[class*='_headerBlank'] {
   min-height: 40px !important;
   padding-bottom: 0 !important;
 }
 
-header[data-window-drag] [class*='_titleRow'] {
+header[data-window-drag]:has(> [data-conversation-header-leading]) [class*='_titleRow'] {
   display: contents !important;
 }
 
-header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {
+header[data-window-drag]:has(> [data-conversation-header-leading]) [class*='_titleRow'] > [class*='_titleCluster'] {
   grid-column: 2;
   grid-row: 1;
   margin: 0 !important;
@@ -1464,7 +1461,7 @@ header[data-window-drag] [class*='_titleRow'] > [class*='_titleCluster'] {
    header layout to the conversation strip's own child marker, otherwise it
    forces the plugin tabs into a right-aligned flex row and strands their
    absolutely positioned indicator over the first label. */
-header[data-window-drag] [class*='_tabs']:has(> [data-conversation-tabs]) {
+header[data-window-drag]:has(> [data-conversation-header-leading]) [class*='_tabs']:has(> [data-conversation-tabs]) {
   grid-column: 3;
   grid-row: 1;
   display: flex !important;
@@ -1479,12 +1476,12 @@ header[data-window-drag] [class*='_tabs']:has(> [data-conversation-tabs]) {
   padding: 0 !important;
 }
 
-header[data-window-drag] [class*='_titleRow'] > [class*='_headerUtilities'] {
+header[data-window-drag]:has(> [data-conversation-header-leading]) [class*='_titleRow'] > [class*='_headerUtilities'] {
   grid-column: 4;
   grid-row: 1;
 }
 
-header[data-window-drag] [class*='_titleRow'] > [class*='_headerCorner'] {
+header[data-window-drag]:has(> [data-conversation-header-leading]) [class*='_titleRow'] > [class*='_headerCorner'] {
   grid-column: 5;
   grid-row: 1;
 }
@@ -1801,7 +1798,7 @@ body[data-ds-dark-theme] {
 
   /* Any surviving tint would stick to whatever was last tapped. Belt and
      braces: the block-level rows are already untinted. */
-  [class*='_cardLink']:hover {
+  [class*='_entryRow']:hover > [class*='_entry']:not([aria-current='page']) {
     background-color: transparent !important;
   }
 
